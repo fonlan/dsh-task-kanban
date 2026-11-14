@@ -11,7 +11,7 @@ import type { Session, SessionEvent, SessionId } from '@deepseek-ai/dsh-session'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { createUserMessage, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
-import { installModelSelection, type AgentHandle, type ModelSelectionRef } from '@deepseek-ai/dsh-agent'
+import { installModelSelection, type AgentHandle, type ModelSelection } from '@deepseek-ai/dsh-agent'
 import type { KanbanCard, ErrorKind, KanbanSessionKind, Lane, Plan } from '../shared/card.js'
 import type { TaskStore } from './task-store.js'
 import type { KanbanSettingsFace } from './settings.js'
@@ -581,11 +581,12 @@ export class KanbanRunner implements KanbanToolResolver {
    * Create one kanban session agent. `kind` decides the per-session preset:
    * refine/phase use their settings default (falling back to the roster's
    * default preset when unset), merge keeps the historical 'standard' preset.
-   * When the kind defaults configure a reasoning effort, an
-   * `installModelSelection` ref couples the provider/model + effort into every
-   * prompt assembly and model request. Without a configured effort no
-   * selection is installed: `agentOptions` carries the route and the loop
-   * materializes the model's own default effort — the historical behavior.
+   * When the kind defaults configure a reasoning effort, the created agent's
+   * durable model selection (`agent.model.select`) records the provider/model +
+   * effort, and `installModelSelection` adds the scoped switch notice. Without
+   * a configured effort no selection is recorded: `agentOptions` carries the
+   * route and the loop materializes the model's own default effort — the
+   * historical behavior.
    */
   private async createAgent(
     sessionId: SessionId,
@@ -593,23 +594,21 @@ export class KanbanRunner implements KanbanToolResolver {
     route: { provider?: string; model?: string; reasoningEffort?: string },
     kind: KanbanSessionKind,
   ) {
-    const agentOptions =
+    // dsh >= 0.2.2 replaced the `ModelSelectionRef` hand-off with the agent's
+    // own durable selection (`agent.model.select`); the route fallback stays in
+    // `agentOptions` so an effort-less preset keeps the adapter default.
+    const selection: ModelSelection | undefined =
       route.provider !== undefined && route.model !== undefined && route.model !== ''
-        ? { provider: route.provider, model: route.model }
+        ? {
+            provider: route.provider,
+            model: route.model,
+            ...(route.reasoningEffort !== undefined && route.reasoningEffort !== ''
+              ? { reasoningEffort: ReasoningEffortId(route.reasoningEffort) }
+              : {}),
+          }
         : undefined
-    const selectionRef: ModelSelectionRef = {
-      current:
-        route.provider !== undefined && route.model !== undefined && route.model !== ''
-          ? {
-              provider: route.provider,
-              model: route.model,
-              ...(route.reasoningEffort !== undefined && route.reasoningEffort !== ''
-                ? { reasoningEffort: ReasoningEffortId(route.reasoningEffort) }
-                : {}),
-            }
-          : undefined,
-      assembled: undefined,
-    }
+    const agentOptions =
+      selection !== undefined ? { provider: selection.provider, model: selection.model } : undefined
     // Resolve the preset id BEFORE creation so the session header records the
     // exact composition it runs under (a resumed kanban session then rebuilds
     // the same preset instead of the deployment default).
@@ -622,7 +621,7 @@ export class KanbanRunner implements KanbanToolResolver {
       const resolved = await presets.resolve(requested === '' ? undefined : requested)
       presetId = resolved.id
     }
-    return this.ctx.agents.create({
+    const handle = await this.ctx.agents.create({
       sessionId,
       meta: { cwd, ...(presetId !== undefined ? { agentPreset: presetId } : {}) },
       ...(agentOptions !== undefined ? { agentOptions } : {}),
@@ -638,11 +637,13 @@ export class KanbanRunner implements KanbanToolResolver {
         } else {
           throw new Error('@fonlan/dsh-task-kanban: agent-presets service is not mounted')
         }
-        if (selectionRef.current !== undefined && selectionRef.current.reasoningEffort !== undefined) {
-          installModelSelection(agentCtx, selectionRef)
+        if (selection !== undefined && selection.reasoningEffort !== undefined) {
+          installModelSelection(agentCtx)
         }
       },
     })
+    if (selection !== undefined) handle.agent.model.select(selection)
+    return handle
   }
 
   private keepHandle(cardId: string, handle: AgentHandle): void {

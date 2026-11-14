@@ -2,6 +2,17 @@
 
 兼容性一栏列出该版本支持的 DSH 宿主版本区间。
 
+## 0.2.13
+
+**兼容性**：dsh `^0.1.5-rc.2 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.2 || ^0.2.1-rc.3 || ^0.2.1-rc.5 || ^0.2.2-rc.3` —— 已在 DSH Desktop `0.2.2-rc.3` 上验证（隔离 profile 冷启动通过）。
+
+**变更**
+- 构建基线 `@deepseek-ai/*` 从 `0.2.1-rc.5` 升到 `0.2.2-rc.3`（`@deepseek-ai/cordis` `4.1.0`、`@deepseek-ai/schemastery` `3.19.0`）。
+- 每个 `@deepseek-ai/dsh*` 的 `peerDependencies` 追加 `|| ^0.2.2-rc.3`，`@deepseek-ai/cordis` peer 提到 `^4.1.0`。
+- **真代码迁移**：0.2.2 移除 `ModelSelectionRef` 并把 `installModelSelection` 收敛为单参 `agentCtx`。改为创建 agent 后调用 `handle.agent.model.select(selection)` 记录 provider/model/effort，设置里配置了 effort 时再 `installModelSelection(agentCtx)` 装切换提示；无 effort 时仍只靠 `agentOptions` 走适配器默认。`schemastery` 开发基线对齐 `3.19.0`（消除 `Config` 的 TS2742）。
+
+**验证**：`pnpm install` / `typecheck` / `build` / `test`（75 项）全部通过；隔离 profile 冷启动（真 `0.2.2-rc.3` 宿主）通过。
+
 ## 0.2.12
 
 **兼容性**：dsh `^0.1.5-rc.2 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.2 || ^0.2.1-rc.3 || ^0.2.1-rc.5` —— 已在 DSH Desktop `0.2.1-rc.5` 上验证（隔离 profile 冷启动 `pass-timeout-alive`）。
