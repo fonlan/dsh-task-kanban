@@ -2,6 +2,16 @@
 
 兼容性一栏列出该版本支持的 DSH 宿主版本区间。
 
+## 0.2.15
+
+**兼容性**：dsh `^0.1.5-rc.2 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.2 || ^0.2.1-rc.3 || ^0.2.1-rc.5 || ^0.2.2-rc.3 || ^0.3.0-rc.1` —— 已在 DSH Desktop `0.3.0-rc.1` 上验证（隔离 profile 冷启动通过）。
+
+**变更**
+- **行为迁移**：`dsh-host-webserver` 0.3.0 的 `WebRoute` 新增 `auth`（缺省 `'required'`），未声明的路由会在宿主鉴权层直接 503。本插件注册的 RPC 路由自带 Host/Origin 围栏、本就不依赖宿主 Peer，故显式声明 `auth: 'anonymous'` 保持 0.2.x 的等价行为。
+- 构建基线 `@deepseek-ai/*` 升到 `0.3.0-rc.1`（cordis `4.2.0`、schemastery `3.20.0`），每个 dsh peer 追加 `|| ^0.3.0-rc.1`。
+- 0.3.0 移除 `@deepseek-ai/dsh-client-ui-settings-plugins`，已从 `dsh.client.inject` 与前一份依赖声明中删除。
+
+**验证**：`typecheck` / `build` / `test` 全部通过；隔离 profile 冷启动（真 `0.3.0-rc.1` 宿主）加载成功。
 ## 0.2.14
 
 **兼容性**：dsh `^0.1.5-rc.2 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.2 || ^0.2.1-rc.3 || ^0.2.1-rc.5 || ^0.2.2-rc.3 || ^0.3.0-rc.1` —— 已在 DSH Desktop `0.3.0-rc.1` 上验证（隔离 profile 冷启动通过）。
