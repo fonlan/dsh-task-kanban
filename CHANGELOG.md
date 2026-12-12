@@ -2,6 +2,17 @@
 
 兼容性一栏列出该版本支持的 DSH 宿主版本区间。
 
+## 0.2.14
+
+**兼容性**：dsh `^0.1.5-rc.2 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.2 || ^0.2.1-rc.3 || ^0.2.1-rc.5 || ^0.2.2-rc.3 || ^0.3.0-rc.1` —— 已在 DSH Desktop `0.3.0-rc.1` 上验证（隔离 profile 冷启动通过）。
+
+**变更**
+- 构建基线 `@deepseek-ai/*` 从 `0.2.2-rc.3` 升到 `0.3.0-rc.1`（`@deepseek-ai/cordis` `4.2.0`、`@deepseek-ai/schemastery` `3.20.0`）。
+- 每个 `@deepseek-ai/dsh*` 的 `peerDependencies` 追加 `|| ^0.3.0-rc.1`，`@deepseek-ai/cordis` peer 提到 `^4.2.0`。
+- 0.3.0 移除了 `@deepseek-ai/dsh-client-ui-settings-plugins`（设置面板 slot 并入 `@deepseek-ai/dsh-client-ui-settings`），本插件不再声明它，`dsh.client.inject` 同步收窄。
+- 源码零漂移：`ctx.tools` / `ctx.agents` / `ctx.webServer` 与事件键在 0.3.0 未变，无需改代码。
+
+**验证**：`pnpm install` / `typecheck` / `build` / `test`（75 项）全部通过；隔离 profile 冷启动（真 `0.3.0-rc.1` 宿主）加载成功、无 peer 门禁跳过。
 ## 0.2.13
 
 **兼容性**：dsh `^0.1.5-rc.2 || ^0.2.0-rc.1 || ^0.2.1-alpha.1 || ^0.2.1-rc.2 || ^0.2.1-rc.3 || ^0.2.1-rc.5 || ^0.2.2-rc.3` —— 已在 DSH Desktop `0.2.2-rc.3` 上验证（隔离 profile 冷启动通过）。
