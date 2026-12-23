@@ -30,6 +30,20 @@ import type {} from '@deepseek-ai/dsh-agent-preset'
 
 const WORKTREES_REL = ['.dsh', 'worktrees']
 
+interface WorkspaceRecord {
+  title: string
+  /** dsh <= 0.3 only; removed in dsh 0.4. */
+  path?: string
+  /** dsh >= 0.4: the environment whose main directory is the workspace directory. */
+  defaultEnvironmentId?: string
+}
+
+interface WorkspaceServiceLike {
+  list(): WorkspaceRecord[]
+  /** dsh >= 0.4: directory lookup for a Workspace's default environment. */
+  environments?: { mainDirectory(id: string): string }
+}
+
 interface WorkspaceEntry {
   title: string
   path: string
@@ -120,12 +134,30 @@ export class KanbanRunner implements KanbanToolResolver {
   }
 
   private async workspaceList(): Promise<WorkspaceEntry[]> {
-    const ws = (this.ctx.get('workspace') ?? this.ctx.get('workspaceRegistry')) as { list(): WorkspaceEntry[] } | undefined
+    const ws = (this.ctx.get('workspace') ?? this.ctx.get('workspaceRegistry')) as WorkspaceServiceLike | undefined
     if (ws === undefined) return []
     try {
-      return ws.list()
+      const workspaces: WorkspaceEntry[] = []
+      for (const workspace of ws.list()) {
+        const path = this.workspaceDirectory(ws, workspace)
+        if (path !== undefined) workspaces.push({ title: workspace.title, path })
+      }
+      return workspaces
     } catch {
       return []
+    }
+  }
+
+  /** dsh <= 0.3 stores Workspace.path; dsh 0.4 derives it from the default environment. */
+  private workspaceDirectory(service: WorkspaceServiceLike, workspace: WorkspaceRecord): string | undefined {
+    if (typeof workspace.path === 'string' && workspace.path !== '') return workspace.path
+    const environmentId = workspace.defaultEnvironmentId
+    if (typeof environmentId !== 'string' || environmentId === '') return undefined
+    try {
+      const path = service.environments?.mainDirectory(environmentId)
+      return typeof path === 'string' && path !== '' ? path : undefined
+    } catch {
+      return undefined
     }
   }
 
@@ -654,8 +686,8 @@ export class KanbanRunner implements KanbanToolResolver {
 
   /**
    * Account the refinement session to its host workspace so it shows in that
-   * workspace's session list. The session's cwd IS the workspace root, so the
-   * registry's strict `cwd === workspace.path` check passes. Best-effort only:
+   * workspace's session list. dsh 0.4 accounts membership by workspace id and
+   * no longer compares the session cwd with a workspace path. Best-effort only:
    * an unregistered workspace (or a failing registry) must not break the card.
    */
   private async attachRefinementSession(workspacePath: string, sessionId: SessionId): Promise<void> {
